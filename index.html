@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>귀여운 URL 단축기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- 가독성이 매우 뛰어나고 세련된 Pretendard 폰트 적용 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+    
+    <style>
+        /* 폰트 적용 */
+        body {
+            font-family: 'Pretendard', sans-serif;
+            letter-spacing: -0.02em; /* 글자 간격을 살짝 좁혀 가독성 향상 */
+        }
+
+        /* 배경 이미지 및 오버레이 설정 */
+        .bg-image-container {
+            background-image: url('https://d2c8akc1t97nhh.cloudfront.net/media/images/posts/3249119/1751986021891098/standard.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+        }
+        
+        /* 배경을 부드럽게 만들기 위한 오버레이 */
+        .bg-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.4); /* 흰색 반투명 */
+            backdrop-filter: blur(8px); /* 블러 효과 */
+            z-index: -1;
+        }
+
+        /* 유리 형태의 컨테이너 디자인 (Glassmorphism) */
+        .glass-container {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 2rem; /* 더 둥글게 */
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 입력창 포커스 효과 커스텀 */
+        .custom-input:focus {
+            box-shadow: 0 0 0 4px rgba(249, 168, 212, 0.5); /* 분홍색 빛 */
+            border-color: #f472b6;
+        }
+
+        /* QR 코드 이미지 중앙 정렬 및 둥근 테두리 */
+        #qrcode img {
+            margin: 0 auto;
+            border-radius: 1rem;
+            border: 4px solid #fce7f3; /* 연분홍 테두리 */
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <!-- 배경 요소 -->
+    <div class="bg-image-container"></div>
+    <div class="bg-overlay"></div>
+
+    <!-- 메인 컨테이너 -->
+    <div class="glass-container p-8 w-full max-w-md transition-all duration-300 hover:shadow-2xl">
+        <h1 class="text-3xl font-bold text-center text-pink-600 mb-8 drop-shadow-sm">✨ 나만의 링크 만들기 ✨</h1>
+        
+        <div class="space-y-6">
+            <!-- URL 입력 영역 -->
+            <div class="space-y-4">
+                <div>
+                    <label for="urlInput" class="block text-lg font-semibold text-pink-700 mb-2 pl-2">원본 주소 (긴 URL)</label>
+                    <input type="url" id="urlInput" placeholder="예: https://youtube.com/..." 
+                        class="custom-input w-full px-5 py-3 border-2 border-pink-200 rounded-full text-gray-700 placeholder-pink-300 outline-none transition-all bg-white/80">
+                </div>
+                
+                <!-- 커스텀 별칭 입력 영역 -->
+                <div>
+                    <label for="aliasInput" class="block text-lg font-semibold text-pink-700 mb-2 pl-2">
+                        커스텀 단어 <span class="text-sm text-pink-500 font-normal">(선택사항)</span>
+                    </label>
+                    <input type="text" id="aliasInput" placeholder="예: my_link_123" 
+                        class="custom-input w-full px-5 py-3 border-2 border-pink-200 rounded-full text-gray-700 placeholder-pink-300 outline-none transition-all bg-white/80">
+                    <p class="text-xs text-pink-600 pl-3 mt-2 font-medium">- 영문, 숫자, 밑줄(_)만 5~30자 가능합니다. (is.gd 정책)</p>
+                </div>
+            </div>
+
+            <!-- 생성 버튼 -->
+            <button id="generateBtn" 
+                class="w-full bg-gradient-to-r from-pink-400 to-purple-400 hover:from-pink-500 hover:to-purple-500 text-white text-xl font-bold py-3 px-4 rounded-full shadow-md hover:shadow-lg transition-all transform hover:-translate-y-1 flex justify-center items-center">
+                <span>🪄 뿅! 변환하기</span>
+            </button>
+            
+            <!-- 로딩 표시 -->
+            <div id="loading" class="hidden text-center text-pink-500 text-lg py-2 animate-pulse font-semibold">
+                열심히 만드는 중... 💖
+            </div>
+
+            <!-- 에러 메시지 -->
+            <div id="errorMessage" class="hidden bg-red-100 border-2 border-red-300 text-red-500 font-medium text-center p-3 rounded-2xl text-sm break-keep animate-bounce">
+            </div>
+
+            <!-- 결과 영역 -->
+            <div id="resultArea" class="hidden mt-8 pt-6 border-t-2 border-pink-100 space-y-8 animate-fade-in-up">
+                
+                <!-- 단축 URL 결과 -->
+                <div class="text-center space-y-3">
+                    <p class="text-xl text-pink-700 font-bold">완성된 짧은 주소</p>
+                    <div class="flex items-center justify-between gap-2 bg-white/90 p-2 pl-5 rounded-full border-2 border-pink-200 shadow-sm">
+                        <a id="shortUrlLink" href="#" target="_blank" class="text-pink-600 font-bold break-all hover:underline truncate text-lg"></a>
+                        <!-- 텍스트 복사 버튼 -->
+                        <button id="copyTextBtn" class="shrink-0 bg-pink-400 hover:bg-pink-500 text-white px-4 py-2 rounded-full text-sm transition-colors font-bold shadow-sm">
+                            주소 복사
+                        </button>
+                    </div>
+                </div>
+
+                <!-- QR 코드 결과 -->
+                <div class="text-center space-y-4">
+                    <p class="text-xl text-pink-700 font-bold">QR 코드</p>
+                    <div class="bg-white/60 p-4 rounded-3xl inline-block shadow-inner border-2 border-pink-50">
+                        <div id="qrcode" class="inline-block"></div>
+                    </div>
+                    
+                    <!-- QR 액션 버튼 -->
+                    <div class="flex justify-center gap-3">
+                        <button id="copyQrBtn" class="flex-1 bg-purple-300 hover:bg-purple-400 text-white py-2 px-4 rounded-full font-bold transition-colors shadow-sm flex items-center justify-center gap-1">
+                            <span>이미지 복사</span>
+                        </button>
+                        <button id="downloadQrBtn" class="flex-1 bg-blue-300 hover:bg-blue-400 text-white py-2 px-4 rounded-full font-bold transition-colors shadow-sm flex items-center justify-center gap-1">
+                           <span>다운로드</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('urlInput');
+        const aliasInput = document.getElementById('aliasInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultArea = document.getElementById('resultArea');
+        const shortUrlLink = document.getElementById('shortUrlLink');
+        const copyTextBtn = document.getElementById('copyTextBtn');
+        const qrcodeContainer = document.getElementById('qrcode');
+        const copyQrBtn = document.getElementById('copyQrBtn');
+        const downloadQrBtn = document.getElementById('downloadQrBtn');
+        
+        let qrCodeInstance = null;
+
+        function shortenUrlWithIsGd(url, alias) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'isgd_callback_' + Math.round(100000 * Math.random());
+                
+                window[callbackName] = function(data) {
+                    delete window[callbackName];
+                    document.body.removeChild(script);
+                    
+                    if (data.shorturl) {
+                        resolve(data.shorturl);
+                    } else {
+                        let errorMsg = data.errormessage || 'URL 단축에 실패했습니다.';
+                        if (errorMsg.includes('Short URL already exists')) {
+                            errorMsg = '이미 사용 중인 커스텀 단어입니다. 다른 단어를 입력해주세요.';
+                        } else if (errorMsg.includes('must be between 5 and 30 characters')) {
+                             errorMsg = 'is.gd 서버에서 5자 미만의 단어를 거절했습니다. (서버 정책)';
+                        } else if (errorMsg.includes('can only contain')) {
+                             errorMsg = 'is.gd 서버에서 한글 및 특수문자 입력을 거절했습니다. (서버 정책)';
+                        }
+                        reject(errorMsg);
+                    }
+                };
+
+                const script = document.createElement('script');
+                let apiUrl = `https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}&callback=${callbackName}`;
+                
+                if (alias) {
+                    apiUrl += `&shorturl=${encodeURIComponent(alias)}`;
+                }
+
+                script.src = apiUrl;
+                script.onerror = () => {
+                    delete window[callbackName];
+                    reject('네트워크 오류가 발생했습니다. 다시 시도해주세요.');
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;  
+            }
+        }
+
+        generateBtn.addEventListener('click', async () => {
+            let originalUrl = urlInput.value.trim();
+            let alias = aliasInput.value.trim();
+            
+            if (!originalUrl) {
+                showError('줄일 주소를 입력해주세요! 🥺');
+                return;
+            }
+
+            if (!/^https?:\/\//i.test(originalUrl)) {
+                originalUrl = 'http://' + originalUrl;
+            }
+
+            if (!isValidUrl(originalUrl)) {
+                showError('올바른 주소 형식이 아니에요. 다시 확인해주세요! 🧐');
+                return;
+            }
+
+            // is.gd의 커스텀 단어 정책 프론트엔드 검증
+            if (alias) {
+                if (alias.length < 5 || alias.length > 30) {
+                    showError('커스텀 단어는 5자 이상 30자 이하로 입력해야 합니다. 😭');
+                    return;
+                }
+                if (!/^[a-zA-Z0-9_]+$/.test(alias)) {
+                    showError('커스텀 단어는 영문, 숫자, 밑줄(_)만 사용할 수 있습니다. 한글은 불가능해요! 😢');
+                    return;
+                }
+            }
+
+            hideError();
+            resultArea.classList.add('hidden');
+            loading.classList.remove('hidden');
+            generateBtn.disabled = true;
+            generateBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+            try {
+                const shortUrl = await shortenUrlWithIsGd(originalUrl, alias);
+                
+                shortUrlLink.href = shortUrl;
+                shortUrlLink.textContent = shortUrl;
+                
+                qrcodeContainer.innerHTML = '';
+                qrCodeInstance = new QRCode(qrcodeContainer, {
+                    text: shortUrl,
+                    width: 160,
+                    height: 160,
+                    colorDark : "#ec4899",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+
+                loading.classList.add('hidden');
+                resultArea.classList.remove('hidden');
+                resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            } catch (error) {
+                loading.classList.add('hidden');
+                showError(error);
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        });
+
+        copyTextBtn.addEventListener('click', () => {
+            const urlToCopy = shortUrlLink.textContent;
+            copyToClipboardFallback(urlToCopy, copyTextBtn, '주소 복사');
+        });
+
+        copyQrBtn.addEventListener('click', async () => {
+            const img = qrcodeContainer.querySelector('img');
+            if (!img) return;
+
+            try {
+                const response = await fetch(img.src);
+                const blob = await response.blob();
+
+                if (navigator.clipboard && navigator.clipboard.write && window.isSecureContext) {
+                     await navigator.clipboard.write([
+                        new ClipboardItem({
+                            [blob.type]: blob
+                        })
+                    ]);
+                    alertBtnSuccess(copyQrBtn, '이미지 복사', '복사 완료!');
+                } else {
+                    throw new Error('Clipboard API not supported');
+                }
+
+            } catch (err) {
+                showError('미리보기 환경에서는 이미지 직접 복사가 제한돼요. 다운로드 버튼을 이용해주세요! 😢');
+            }
+        });
+
+        downloadQrBtn.addEventListener('click', () => {
+            const img = qrcodeContainer.querySelector('img');
+            if (img) {
+                const link = document.createElement('a');
+                link.href = img.src;
+                link.download = '귀여운_QR코드.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                alertBtnSuccess(downloadQrBtn, '다운로드', '저장 완료!');
+            }
+        });
+
+        function alertBtnSuccess(btnElement, originalText, successText) {
+            const originalBg = btnElement.classList.contains('bg-pink-400') ? 'bg-pink-400' : 
+                               btnElement.classList.contains('bg-purple-300') ? 'bg-purple-300' : 'bg-blue-300';
+            
+            btnElement.textContent = successText;
+            btnElement.classList.remove(originalBg, 'hover:' + originalBg.replace('300','400').replace('400','500'));
+            btnElement.classList.add('bg-green-400');
+            
+            setTimeout(() => {
+                btnElement.textContent = originalText;
+                btnElement.classList.remove('bg-green-400');
+                btnElement.classList.add(originalBg, 'hover:' + originalBg.replace('300','400').replace('400','500'));
+            }, 2000);
+        }
+
+        function copyToClipboardFallback(text, btnElement, originalBtnText) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    alertBtnSuccess(btnElement, originalBtnText, '복사 완료!');
+                } else {
+                    showError('복사에 실패했어요. 수동으로 복사해주세요. 😭');
+                }
+            } catch (err) {
+                showError('복사 중 오류가 발생했어요. 😭');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorMessage.classList.remove('hidden');
+             errorMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function hideError() {
+            errorMessage.classList.add('hidden');
+        }
+
+        urlInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') generateBtn.click();
+        });
+        aliasInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') generateBtn.click();
+        });
+    </script>
+</body>
+</html>
+
